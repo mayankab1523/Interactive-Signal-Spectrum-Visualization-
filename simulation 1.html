@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analog Modulation Lab - Interactive Waveform Simulator</title>
+    <!-- Google Fonts: Outfit and Fira Code for math/readouts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <span class="logo-icon">🎛️</span>
+                <h1>ANALOG MODULATION LAB</h1>
+            </div>
+            <p class="header-subtitle">Interactive Signal & Spectrum Visualization</p>
+            <div class="header-status">
+                <span class="status-indicator live"></span> LIVE DSP ENGINE
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-workspace">
+            <!-- Sidebar: Parameters & Controls -->
+            <section class="controls-panel card">
+                <h2>Signal Parameters</h2>
+                
+                <!-- Modulation Scheme Selector -->
+                <div class="control-group">
+                    <label for="modulation-select">Modulation Type</label>
+                    <select id="modulation-select">
+                        <option value="am">Amplitude Modulation (AM - DSB-FC)</option>
+                        <option value="dsbsc">Double Sideband Suppressed Carrier (DSB-SC)</option>
+                        <option value="ssb-usb">Single Sideband - Upper Sideband (SSB-USB)</option>
+                        <option value="ssb-lsb">Single Sideband - Lower Sideband (SSB-LSB)</option>
+                        <option value="fm">Frequency Modulation (FM)</option>
+                        <option value="pm">Phase Modulation (PM)</option>
+                    </select>
+                </div>
+
+                <!-- Modulating Signal m(t) Controls -->
+                <fieldset class="control-fieldset">
+                    <legend>Modulating Signal (Message) - <span>m(t)</span></legend>
+                    
+                    <div class="control-group">
+                        <label>Waveform Shape</label>
+                        <div class="radio-buttons">
+                            <label class="radio-label">
+                                <input type="radio" name="message-shape" value="sine" checked>
+                                <span>Sine</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="message-shape" value="square">
+                                <span>Square</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="message-shape" value="triangle">
+                                <span>Triangle</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="message-shape" value="sawtooth">
+                                <span>Saw</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="message-shape" value="draw">
+                                <span>Draw</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Manual wave drawing board -->
+                    <div id="draw-container" class="hidden">
+                        <p class="setting-hint">Click & drag on the grid below to draw custom message waveform:</p>
+                        <div class="draw-canvas-wrapper">
+                            <canvas id="canvas-draw"></canvas>
+                        </div>
+                        <button type="button" id="clear-draw" class="btn btn-secondary" style="margin-top: 8px; padding: 6px 12px; font-size: 0.8rem; width: 100%;">🧹 Clear Drawing</button>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="message-freq">Frequency (f<sub>m</sub>)</label>
+                            <span class="slider-val" id="message-freq-val">5 Hz</span>
+                        </div>
+                        <input type="range" id="message-freq" min="1" max="20" step="0.5" value="5">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="message-amp">Amplitude (A<sub>m</sub>)</label>
+                            <span class="slider-val" id="message-amp-val">0.8 V</span>
+                        </div>
+                        <input type="range" id="message-amp" min="0" max="1.5" step="0.05" value="0.8">
+                    </div>
+                </fieldset>
+
+                <!-- Carrier Signal c(t) Controls -->
+                <fieldset class="control-fieldset">
+                    <legend>Carrier Signal - <span>c(t)</span></legend>
+                    
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="carrier-freq">Frequency (f<sub>c</sub>)</label>
+                            <span class="slider-val" id="carrier-freq-val">100 Hz</span>
+                        </div>
+                        <input type="range" id="carrier-freq" min="40" max="250" step="5" value="100">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="carrier-amp">Amplitude (A<sub>c</sub>)</label>
+                            <span class="slider-val" id="carrier-amp-val">1.0 V</span>
+                        </div>
+                        <input type="range" id="carrier-amp" min="0.5" max="1.5" step="0.05" value="1.0">
+                    </div>
+                </fieldset>
+
+                <!-- Modulation Parameters -->
+                <fieldset class="control-fieldset">
+                    <legend>Modulation Settings</legend>
+                    
+                    <!-- AM / DSB / SSB Settings -->
+                    <div class="control-group modulation-setting-am">
+                        <div class="slider-header">
+                            <label for="am-index">Modulation Index (μ)</label>
+                            <span class="slider-val" id="am-index-val">0.80</span>
+                        </div>
+                        <input type="range" id="am-index" min="0" max="2.0" step="0.05" value="0.80">
+                        <p class="setting-hint">μ &gt; 1.0 results in overmodulation / envelope distortion.</p>
+                    </div>
+
+                    <!-- FM Settings -->
+                    <div class="control-group modulation-setting-fm hidden">
+                        <div class="slider-header">
+                            <label for="fm-beta">Modulation Index (β)</label>
+                            <span class="slider-val" id="fm-beta-val">5.0</span>
+                        </div>
+                        <input type="range" id="fm-beta" min="0.5" max="15.0" step="0.5" value="5.0">
+                        <p class="setting-hint">β = Δf / f<sub>m</sub> (frequency deviation divided by message frequency).</p>
+                    </div>
+
+                    <!-- PM Settings -->
+                    <div class="control-group modulation-setting-pm hidden">
+                        <div class="slider-header">
+                            <label for="pm-kp">Phase Deviation (k<sub>p</sub>)</label>
+                            <span class="slider-val" id="pm-kp-val">3.0 rad</span>
+                        </div>
+                        <input type="range" id="pm-kp" min="0.5" max="10.0" step="0.5" value="3.0">
+                        <p class="setting-hint">k<sub>p</sub> scale in radians per volt of message signal.</p>
+                    </div>
+                </fieldset>
+
+                <!-- Channel Noise & Demodulator Controls -->
+                <fieldset class="control-fieldset">
+                    <legend>Channel & Demodulator</legend>
+                    
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="noise-level">Channel Noise (AWGN)</label>
+                            <span class="slider-val" id="noise-level-val">0.00 V</span>
+                        </div>
+                        <input type="range" id="noise-level" min="0" max="1" step="0.05" value="0">
+                        <p class="setting-hint">Adds white Gaussian noise to the modulated signal in transit.</p>
+                    </div>
+
+                    <!-- LPF Cutoff parameter for Demodulator -->
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="lpf-cutoff">Demodulator LPF Cutoff</label>
+                            <span class="slider-val" id="lpf-cutoff-val">Auto</span>
+                        </div>
+                        <input type="range" id="lpf-cutoff" min="0.5" max="3.0" step="0.1" value="1.0">
+                        <div class="checkbox-container">
+                            <input type="checkbox" id="lpf-auto" checked>
+                            <label for="lpf-auto">Auto-tune to message frequency</label>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <!-- Audio Controls -->
+                <fieldset class="control-fieldset">
+                    <legend>Web Audio Synthesizer</legend>
+                    
+                    <div class="audio-controls-row">
+                        <button id="audio-toggle" class="btn btn-secondary">🔊 Enable Sound</button>
+                        <select id="audio-source">
+                            <option value="demodulated">Demodulated Signal</option>
+                            <option value="message">Original Message m(t)</option>
+                            <option value="modulated">Modulated Carrier s(t)</option>
+                        </select>
+                    </div>
+                    <div class="control-group" style="margin-top: 10px;">
+                        <div class="slider-header">
+                            <label for="audio-volume">Volume</label>
+                            <span class="slider-val" id="audio-volume-val">50%</span>
+                        </div>
+                        <input type="range" id="audio-volume" min="0" max="1" step="0.05" value="0.5">
+                    </div>
+                </fieldset>
+                
+                <!-- Simulation controls -->
+                <div class="sim-controls">
+                    <button id="sim-play-pause" class="btn btn-primary">⏸️ Pause Simulation</button>
+                    <button id="sim-reset" class="btn btn-danger">🔄 Reset Phase</button>
+                </div>
+            </section>
+
+            <!-- Screen: Visualizers (Canvases) -->
+            <section class="visuals-panel">
+                <!-- Oscilloscope Screen (Time Domain Grid) -->
+                <div class="oscilloscope-screen">
+                    <div class="screen-grid">
+                        <!-- 1. Message Signal Canvas -->
+                        <div class="plot-container card">
+                            <div class="plot-header">
+                                <h3>Modulating Signal (Message) <span>m(t)</span></h3>
+                                <div class="plot-stats" id="msg-stats">F: -- | A: --</div>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-message"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 2. Carrier Signal Canvas -->
+                        <div class="plot-container card">
+                            <div class="plot-header">
+                                <h3>Carrier Signal <span>c(t)</span></h3>
+                                <div class="plot-stats" id="carrier-stats">F: -- | A: --</div>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-carrier"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 3. Modulated Signal Canvas -->
+                        <div class="plot-container card full-width-plot">
+                            <div class="plot-header">
+                                <h3>Modulated Carrier <span>s(t)</span> <span class="noise-status" id="noise-status"></span></h3>
+                                <div class="plot-controls">
+                                    <label class="toggle-container">
+                                        <input type="checkbox" id="show-envelope" checked>
+                                        <span>Show Envelope Detector</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-modulated"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 4. Demodulated Signal Canvas -->
+                        <div class="plot-container card">
+                            <div class="plot-header">
+                                <h3>Recovered (Demodulated) Signal <span>y(t)</span></h3>
+                                <div class="plot-stats">Comparison with Original m(t) (dashed)</div>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-demodulated"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 5. Frequency Spectrum Canvas -->
+                        <div class="plot-container card">
+                            <div class="plot-header">
+                                <h3>Frequency Spectrum Analyzer <span>S(f)</span></h3>
+                                <div class="plot-stats" id="spectrum-stats">Span: DC to 500 Hz</div>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-spectrum"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Educational Section -->
+        <footer class="app-theory card">
+            <h2>Theory & Modulation Math</h2>
+            <div class="theory-tabs">
+                <button class="theory-tab active" data-tab="am">AM (DSB-FC)</button>
+                <button class="theory-tab" data-tab="dsbsc">DSB-SC</button>
+                <button class="theory-tab" data-tab="ssb">SSB</button>
+                <button class="theory-tab" data-tab="fm">FM</button>
+                <button class="theory-tab" data-tab="pm">PM</button>
+            </div>
+            
+            <div class="theory-content">
+                <!-- AM Content -->
+                <div class="theory-pane active" id="theory-am">
+                    <div class="theory-grid">
+                        <div class="theory-math">
+                            <h3>Equation</h3>
+                            <div class="formula">
+                                s(t) = [A<sub>c</sub> + m(t)] &middot; cos(2&pi;f<sub>c</sub>t) = A<sub>c</sub> &middot; [1 + &mu; &middot; cos(2&pi;f<sub>m</sub>t)] &middot; cos(2&pi;f<sub>c</sub>t)
+                            </div>
+                            <p>Where &mu; = A<sub>m</sub> / A<sub>c</sub> is the modulation index.</p>
+                        </div>
+                        <div class="theory-text">
+                            <h3>Amplitude Modulation (Double Sideband Full Carrier)</h3>
+                            <p>In AM, the amplitude of the carrier wave is varied in proportion to the instantaneous amplitude of the message signal. A carrier component is always present, which consumes significant power (~66% at 100% modulation) but allows for extremely simple receiver design using a basic diode envelope detector.</p>
+                            <ul>
+                                <li><strong>Bandwidth:</strong> 2 &middot; f<sub>m</sub> (Double the message frequency).</li>
+                                <li><strong>Demodulation:</strong> Simple Envelope Detector (diode + capacitor filter).</li>
+                                <li><strong>Vulnerabilities:</strong> High power consumption; susceptible to noise spikes that alter amplitude.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DSB-SC Content -->
+                <div class="theory-pane" id="theory-dsbsc">
+                    <div class="theory-grid">
+                        <div class="theory-math">
+                            <h3>Equation</h3>
+                            <div class="formula">
+                                s(t) = m(t) &middot; c(t) = A<sub>c</sub> &middot; A<sub>m</sub> &middot; cos(2&pi;f<sub>m</sub>t) &middot; cos(2&pi;f<sub>c</sub>t)
+                            </div>
+                            <p>By trigonometry: s(t) = 0.5 &middot; A<sub>c</sub> A<sub>m</sub> [cos(2&pi;(f<sub>c</sub> - f<sub>m</sub>)t) + cos(2&pi;(f<sub>c</sub> + f<sub>m</sub>)t)]</p>
+                        </div>
+                        <div class="theory-text">
+                            <h3>Double Sideband Suppressed Carrier</h3>
+                            <p>DSB-SC eliminates the carrier component from the transmission, sending only the sidebands. This saves power dramatically, but requires a coherent/synchronous detector at the receiver—meaning the receiver must generate a local carrier signal that is in perfect phase and frequency alignment with the transmitter.</p>
+                            <ul>
+                                <li><strong>Bandwidth:</strong> 2 &middot; f<sub>m</sub>.</li>
+                                <li><strong>Demodulation:</strong> Coherent Detection (multiply by carrier, then low-pass filter).</li>
+                                <li><strong>Key Observation:</strong> Note the 180° phase reversals in the carrier wave whenever the message signal crosses zero (negative values).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SSB Content -->
+                <div class="theory-pane" id="theory-ssb">
+                    <div class="theory-grid">
+                        <div class="theory-math">
+                            <h3>Equation</h3>
+                            <div class="formula">
+                                s(t) = m(t) &middot; cos(2&pi;f<sub>c</sub>t) &mp; m&#770;(t) &middot; sin(2&pi;f<sub>c</sub>t)
+                            </div>
+                            <p>Where m&#770;(t) is the Hilbert Transform of the message, and &mp; selects USB (minus) or LSB (plus).</p>
+                        </div>
+                        <div class="theory-text">
+                            <h3>Single Sideband</h3>
+                            <p>SSB goes a step further than DSB-SC by filtering out one of the sidebands (either Upper Sideband or Lower Sideband). Since both sidebands contain identical information, SSB halves the required RF bandwidth and further improves power efficiency. It is heavily used in HF marine, aviation, and amateur radio communications.</p>
+                            <ul>
+                                <li><strong>Bandwidth:</strong> f<sub>m</sub> (Exactly half of AM or DSB-SC).</li>
+                                <li><strong>Demodulation:</strong> Coherent Detection (Product detector).</li>
+                                <li><strong>Frequency Domain:</strong> Look at the Spectrum Analyzer. In SSB, you will see exactly one peak next to the carrier frequency!</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FM Content -->
+                <div class="theory-pane" id="theory-fm">
+                    <div class="theory-grid">
+                        <div class="theory-math">
+                            <h3>Equation</h3>
+                            <div class="formula">
+                                s(t) = A<sub>c</sub> &middot; cos(2&pi;f<sub>c</sub>t + &beta; &middot; sin(2&pi;f<sub>m</sub>t))
+                            </div>
+                            <p>Where &beta; = &Delta;f / f<sub>m</sub> is the FM modulation index and &Delta;f is frequency deviation.</p>
+                        </div>
+                        <div class="theory-text">
+                            <h3>Frequency Modulation</h3>
+                            <p>In FM, the frequency of the carrier is shifted away from its center value by an amount proportional to the message amplitude. The amplitude remains constant. FM offers excellent noise immunity because noise usually alters signal amplitude, which the FM receiver ignores. FM requires much wider bandwidth, determined by Carson's Rule.</p>
+                            <ul>
+                                <li><strong>Bandwidth:</strong> B &approx; 2 &middot; (&Delta;f + f<sub>m</sub>) = 2 &middot; f<sub>m</sub> &middot; (&beta; + 1).</li>
+                                <li><strong>Demodulation:</strong> Quadrature detector, PLL, or Slope detector.</li>
+                                <li><strong>Visual:</strong> Notice how the cycles compress (higher frequency) at the peak of the message, and stretch (lower frequency) at the valley.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PM Content -->
+                <div class="theory-pane" id="theory-pm">
+                    <div class="theory-grid">
+                        <div class="theory-math">
+                            <h3>Equation</h3>
+                            <div class="formula">
+                                s(t) = A<sub>c</sub> &middot; cos(2&pi;f<sub>c</sub>t + k<sub>p</sub> &middot; m(t))
+                            </div>
+                            <p>Where k<sub>p</sub> is the phase deviation constant (rad/Volt).</p>
+                        </div>
+                        <div class="theory-text">
+                            <h3>Phase Modulation</h3>
+                            <p>Phase Modulation is closely related to FM. In PM, the instantaneous phase of the carrier is directly shifted in proportion to the message amplitude. The instantaneous frequency of a PM wave is equal to the carrier frequency plus the derivative of the message signal. PM is the mathematical foundation for digital modulations like BPSK, QPSK, and QAM.</p>
+                            <ul>
+                                <li><strong>Bandwidth:</strong> Similar to FM, dependent on phase deviation.</li>
+                                <li><strong>Demodulation:</strong> Phase discriminator / coherent detector.</li>
+                                <li><strong>Difference from FM:</strong> In PM, the maximum frequency shift occurs when the message signal changes most rapidly (at zero crossings), whereas in FM, it occurs at the message peak amplitudes.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Simulation Script -->
+    <script src="simulation.js"></script>
+</body>
+</html>
